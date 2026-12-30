@@ -140,7 +140,7 @@ jobs:
       - name: Build backend container image
         uses: docker/build-push-action@v7
         with:
-          context: mega-project/backend
+          context: megaproject/backend
           file: backend/Dockerfile
           tags: mega-backend:${{ steps.image-tag.outputs.image_tag }}
           load: true
@@ -154,7 +154,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: mega-backend:${{ steps.image-tag.outputs.image_tag }}
+          image-ref: megabackend:${{ steps.image-tag.outputs.image_tag }}
           severity: HIGH,CRITICAL
           exit-code: '1'
 
