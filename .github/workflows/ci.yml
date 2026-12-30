@@ -143,11 +143,12 @@ jobs:
       - name: Build backend container image
         uses: docker/build-push-action@v7
         with:
-          context: megaproject/backend
-          file: backend/Dockerfile
+          context: ./backend
+          file: ./backend/Dockerfile
           tags: mega-backend:${{ steps.image-tag.outputs.image_tag }}
           load: true
 
+      
       # Display the locally built image for verification.
       - name: Verify backend container image
         run: docker images mega-backend
