@@ -103,7 +103,7 @@ jobs:
   backend-image-job:
     name: Build, Scan and Publish Backend Image
     runs-on: self-hosted
-    needs: backend-job
+   
 
     outputs:
       image-tag: ${{ steps.image-tag.outputs.image_tag }}
