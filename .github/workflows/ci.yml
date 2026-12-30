@@ -9,6 +9,7 @@ on:
 
   workflow_dispatch:
 
+# Repository Scan using Trivy ...........
 jobs:
   trivy-scan-job:
     name: Repository Security Scan
