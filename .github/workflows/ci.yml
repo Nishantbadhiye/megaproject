@@ -97,6 +97,49 @@ jobs:
           retention-days: 3
 
 
+
+      
+      - name: Publish JAR to Nexus
+        env:
+          NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: |
+          VERSION=$(mvn help:evaluate \
+            -Dexpression=project.version \
+            -q -DforceStdout)
+
+          if [[ "$VERSION" == *-SNAPSHOT ]]; then
+            REPO_ID="maven-snapshots"
+            REPO_URL="http://localhost:8081/repository/maven-snapshots/"
+          else
+            REPO_ID="maven-releases"
+            REPO_URL="http://localhost:8081/repository/maven-releases/"
+          fi
+
+          mkdir -p "$HOME/.m2"
+
+          cat > "$HOME/.m2/settings.xml" <<EOF
+          <settings>
+            <servers>
+              <server>
+                <id>${REPO_ID}</id>
+                <username>${NEXUS_USERNAME}</username>
+                <password>${NEXUS_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+          mvn --batch-mode \
+            org.apache.maven.plugins:maven-deploy-plugin:3.1.3:deploy-file \
+            -Dfile=target/user-management-api.jar \
+            -DpomFile=pom.xml \
+            -DrepositoryId="$REPO_ID" \
+            -Durl="$REPO_URL"
+
+
+  
+
   # ==========================================
   # 3. DOCKER BUILD, TRIVY SCAN AND PUBLISH
   # ==========================================
