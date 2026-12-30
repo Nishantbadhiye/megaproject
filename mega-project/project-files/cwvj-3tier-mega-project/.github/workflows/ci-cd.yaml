@@ -1,11 +1,7 @@
 name: megaproject | Build, Scan , Publish
 
 on:
-  push:
-    branches:
-      - 'feature/**'
-      - 'bugfix/**'
-      - 'hotfix/**'
+    workflow_call:
     paths:
       - 'cwvj-3tier-mega-project/frontend/**'
       - 'cwvj-3tier-mega-project/backend/**'
