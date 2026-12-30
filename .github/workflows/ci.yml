@@ -138,7 +138,11 @@ jobs:
           IMAGE_TAG="${APP_VERSION}-${GITHUB_SHA::7}"
 
           echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
-
+      - name: Check workspace
+        run: |
+         pwd
+         ls -la
+         ls -la backend
       # Build the image using the exact JAR validated by the backend job.
       - name: Build backend container image
         uses: docker/build-push-action@v7
