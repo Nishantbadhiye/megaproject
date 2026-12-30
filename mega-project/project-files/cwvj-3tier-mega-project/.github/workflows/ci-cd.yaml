@@ -1,14 +1,28 @@
-name: megaproject | Build, Scan , Publish
+
+name: megaproject | Build, Scan, Publish
 
 on:
-    workflow_call:
+  push:
+    branches:
+      - main
     paths:
       - 'cwvj-3tier-mega-project/frontend/**'
       - 'cwvj-3tier-mega-project/backend/**'
       - '.github/workflows/**'
       - 'kubernetes/**'
 
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'cwvj-3tier-mega-project/frontend/**'
+      - 'cwvj-3tier-mega-project/backend/**'
+      - '.github/workflows/**'
+      - 'kubernetes/**'
 
+  workflow_dispatch:
+
+  workflow_call:
 
 jobs:
   trivy-scan-job:
@@ -17,34 +31,36 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
 
       - name: Run Trivy repository security scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: repo
-          scan-ref: ${{ github.workspace }}
+          scan-ref: .
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+  backend-job:
+    name: Backend Build and Test
+    runs-on: self-hosted
+    needs: trivy-scan-job
 
- backend-job:
-      name: Backend Build and Test
-      runs-on: self-hosted
-      needs: trivy-scan-job
+    defaults:
+      run:
+        working-directory: cwvj-3tier-mega-project/backend
 
-      defaults:
-        run:
-          working-directory: cwvj-3tier-mega-project/backend
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v5
 
-      steps:
-        - name: Checkout source code
-          uses: actions/checkout@v7
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: cwvj-3tier-mega-project/backend/pom.xml
 
-        - name: Set up Java
-          uses: actions/setup-java@v6
-          with:
-            distribution: temurin
-            java-version: '21'
-            cache: maven
-            cache-dependency-path: cwvj-3tier-mega-project/backend/pom.xml
+      - name: Build backend
+        run: mvn clean package
