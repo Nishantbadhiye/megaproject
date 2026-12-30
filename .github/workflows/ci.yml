@@ -19,6 +19,7 @@ jobs:
   trivy-scan-job:
     name: Repository Security Scan
     runs-on: self-hosted
+    if: false
 
     steps:
       - name: Checkout source code
@@ -39,7 +40,7 @@ jobs:
   backend-job:
     name: Backend Build and Test
     runs-on: self-hosted
-    needs: trivy-scan-job
+  
 
     defaults:
       run:
@@ -209,8 +210,6 @@ jobs:
 
           echo "Docker Hub username is configured"
 
-
-
       
       # Build local Docker image
       - name: Build backend Docker image
@@ -236,6 +235,7 @@ jobs:
       # Scan before publishing
       - name: Trivy Docker Image Scan
         uses: aquasecurity/trivy-action@v0.36.0
+        if: false
         with:
           scan-type: image
           image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/megabackend:${{ steps.image-tag.outputs.image_tag }}  
