@@ -1,0 +1,10 @@
+com/cloudwithvarjosh/usermanagement/user/UserService.class
+com/cloudwithvarjosh/usermanagement/user/UpdateUserRequest.class
+com/cloudwithvarjosh/usermanagement/user/UserRepository.class
+com/cloudwithvarjosh/usermanagement/user/User.class
+com/cloudwithvarjosh/usermanagement/user/UserExceptionHandler.class
+com/cloudwithvarjosh/usermanagement/user/UserController.class
+com/cloudwithvarjosh/usermanagement/user/UserNotFoundException.class
+com/cloudwithvarjosh/usermanagement/UserManagementApplication.class
+com/cloudwithvarjosh/usermanagement/user/CreateUserRequest.class
+com/cloudwithvarjosh/usermanagement/user/UserResponse.class
