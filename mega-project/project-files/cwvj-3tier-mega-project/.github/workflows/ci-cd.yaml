@@ -1,0 +1,54 @@
+name: megaproject | Build, Scan , Publish
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+      - 'bugfix/**'
+      - 'hotfix/**'
+    paths:
+      - 'cwvj-3tier-mega-project/frontend/**'
+      - 'cwvj-3tier-mega-project/backend/**'
+      - '.github/workflows/**'
+      - 'kubernetes/**'
+
+
+
+jobs:
+  trivy-scan-job:
+    name: Repository Security Scan
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Run Trivy repository security scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: repo
+          scan-ref: ${{ github.workspace }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+
+ backend-job:
+      name: Backend Build and Test
+      runs-on: self-hosted
+      needs: trivy-scan-job
+
+      defaults:
+        run:
+          working-directory: cwvj-3tier-mega-project/backend
+
+      steps:
+        - name: Checkout source code
+          uses: actions/checkout@v7
+
+        - name: Set up Java
+          uses: actions/setup-java@v6
+          with:
+            distribution: temurin
+            java-version: '21'
+            cache: maven
+            cache-dependency-path: cwvj-3tier-mega-project/backend/pom.xml
