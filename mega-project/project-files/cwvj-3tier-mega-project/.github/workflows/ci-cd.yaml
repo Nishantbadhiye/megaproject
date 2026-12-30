@@ -5,24 +5,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'cwvj-3tier-mega-project/frontend/**'
-      - 'cwvj-3tier-mega-project/backend/**'
-      - '.github/workflows/**'
-      - 'kubernetes/**'
 
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'cwvj-3tier-mega-project/frontend/**'
-      - 'cwvj-3tier-mega-project/backend/**'
-      - '.github/workflows/**'
-      - 'kubernetes/**'
 
   workflow_dispatch:
-
-  workflow_call:
 
 jobs:
   trivy-scan-job:
