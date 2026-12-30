@@ -6,11 +6,16 @@ on:
     branches:
       - main
 
-
   workflow_dispatch:
 
-# Repository Scan using Trivy ...........
+permissions:
+  contents: read
+
 jobs:
+
+  # ==========================================
+  # 1. REPOSITORY SECURITY SCAN
+  # ==========================================
   trivy-scan-job:
     name: Repository Security Scan
     runs-on: self-hosted
@@ -19,7 +24,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v5
 
-      - name: Run Trivy repository security scan
+      - name: Trivy Repository Scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: repo
@@ -27,8 +32,10 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
-# Build and TEST : BACKEND  JAR file
-  
+
+  # ==========================================
+  # 2. BACKEND BUILD, TEST AND SONARQUBE
+  # ==========================================
   backend-job:
     name: Backend Build and Test
     runs-on: self-hosted
@@ -50,87 +57,90 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Verify Java version
-        run: java --version
+      - name: Verify Java and Maven
+        run: |
+          java --version
+          mvn --version
 
-      - name: Build, test, and package backend
+      - name: Build and test backend
         run: mvn --batch-mode clean verify
 
-      - name: Inspect backend build outputs
+      - name: Inspect build output
         run: |
-            echo "=== Maven Build Outputs ==="
-            ls -lah target/
+          echo "=== JAR FILE ==="
+          ls -lh target/user-management-api.jar
 
-            echo "=== Unit Test Reports ==="
-            ls -lah target/surefire-reports/
+          echo "=== TEST REPORTS ==="
+          ls -lh target/surefire-reports/ || true
 
-            echo "=== JaCoCo Coverage Reports ==="
-            ls -lah target/site/jacoco/
+          echo "=== JACOCO REPORT ==="
+          ls -lh target/site/jacoco/ || true
 
-      - name: Analyze backend code with SonarQube
+      - name: SonarQube Analysis
         env:
-            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-            SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
         run: |
-            mvn --batch-mode org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-              -Dsonar.projectKey=Mega-Backend \
-              -Dsonar.qualitygate.wait=true
+          mvn --batch-mode \
+            org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.projectKey=Mega-Backend \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.qualitygate.wait=true
 
-      - name: Upload backend JAR
+      - name: Upload validated backend JAR
         uses: actions/upload-artifact@v7
         with:
-            name: backend-jar
-            path: backend/target/user-management-api.jar
-            if-no-files-found: error
+          name: backend-jar
+          path: backend/target/user-management-api.jar
+          if-no-files-found: error
+          retention-days: 3
 
-# BUILD AND SCAN DOCKER IMAGE .............
-  
-  backend-image-build-scan-job:
-    name: Build and Scan Backend Container Image
+
+  # ==========================================
+  # 3. DOCKER BUILD, TRIVY SCAN AND PUBLISH
+  # ==========================================
+  backend-image-job:
+    name: Build, Scan and Publish Backend Image
     runs-on: self-hosted
     needs: backend-job
-    
+
     outputs:
       image-tag: ${{ steps.image-tag.outputs.image_tag }}
 
     steps:
-      # Checkout the repository so the Dockerfile and pom.xml are available.
       - name: Checkout source code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v5
 
-      # Download the exact JAR produced and validated by the backend job.
+      # Download the exact JAR produced in the backend job
       - name: Download backend JAR
         uses: actions/download-artifact@v8
         with:
           name: backend-jar
           path: backend
 
-      # Verify that the downloaded JAR is available.
-      - name: Verify backend JAR
-        working-directory: backend
-        run: ls -lh user-management-api.jar
+      - name: Verify downloaded JAR
+        run: ls -lh backend/user-management-api.jar
 
-      # Set up Java to run the Maven Help Plugin.
+      # Read application version
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      # Read the application version from pom.xml.
       - name: Read application version
         id: app-version
         working-directory: backend
         run: |
           VERSION=$(mvn --batch-mode help:evaluate \
             -Dexpression=project.version \
-            -q \
-            -DforceStdout)
+            -q -DforceStdout)
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # Generate an image tag using the application version and short commit SHA.
-      - name: Generate image tag
+      # Generate version + short commit SHA
+      - name: Generate Docker image tag
         id: image-tag
         env:
           APP_VERSION: ${{ steps.app-version.outputs.version }}
@@ -138,33 +148,56 @@ jobs:
           IMAGE_TAG="${APP_VERSION}-${GITHUB_SHA::7}"
 
           echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
-      - name: Check workspace
-        run: |
-         pwd
-         ls -la
-         ls -la backend
-      # Build the image using the exact JAR validated by the backend job.
-      - name: Build backend container image
+
+          echo "Generated image tag: $IMAGE_TAG"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build local Docker image
+      - name: Build backend Docker image
         uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          tags: mega-backend:${{ steps.image-tag.outputs.image_tag }}
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/megabackend:${{ steps.image-tag.outputs.image_tag }}
           load: true
+          push: false
 
-      
-      # Display the locally built image for verification.
-      - name: Verify backend container image
-        run: docker images mega-backend
+      # Verify exact image
+      - name: Verify Docker image
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          docker image inspect \
+            "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
 
-      # Scan the container image for HIGH and CRITICAL vulnerabilities.
-      - name: Scan backend container image with Trivy
+          docker images
+
+      # Scan before publishing
+      - name: Trivy Docker Image Scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: megabackend:${{ steps.image-tag.outputs.image_tag }}
+          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/megabackend:${{ steps.image-tag.outputs.image_tag }}
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+      # Authenticate only after successful scan
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Push the same image that was scanned
+      - name: Push image to Docker Hub
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          docker push "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
 
+          echo "Successfully pushed:"
+          echo "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
