@@ -33,7 +33,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: cwvj-3tier-mega-project/backend
+        working-directory: backend
 
     steps:
       - name: Checkout source code
@@ -45,7 +45,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: cwvj-3tier-mega-project/backend/pom.xml
+          cache-dependency-path: backend/pom.xml
 
       - name: Build backend
         run: mvn clean package
