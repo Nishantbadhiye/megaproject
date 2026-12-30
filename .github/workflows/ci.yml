@@ -27,6 +27,8 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+# Build and TEST : BACKEND  JAR file
+  
   backend-job:
     name: Backend Build and Test
     runs-on: self-hosted
