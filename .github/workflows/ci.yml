@@ -33,6 +33,11 @@ jobs:
         run: npm run test
         working-directory: frontend 
 
+      - name: Build Frontend
+        run: npm run build
+        working-directory: frontend
+
+
       - name: Verify Build Output
         working-directory: frontend
         run: ls -lah dist/
