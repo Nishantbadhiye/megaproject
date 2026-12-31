@@ -205,7 +205,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: mega-project/frontend/package-lock.json
+          cache-dependency-path: megaproject/frontend/package-lock.json
 
       - name: Verify Node.js and npm versions
         run: |
