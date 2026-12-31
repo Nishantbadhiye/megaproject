@@ -194,7 +194,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: megaproject/frontend
+        working-directory: frontend
 
     steps:
       - name: Checkout source code
@@ -236,7 +236,7 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
         with:
-          projectBaseDir: mega-project/frontend
+          projectBaseDir: frontend
           args: >
             -Dsonar.projectKey=mega-frontend
             -Dsonar.sources=src
