@@ -41,24 +41,25 @@ jobs:
         run: npm run build
 
 
- # Scan npm dependencies
+# Scan npm dependencies
       - name: Scan Dependencies with Trivy
-        run: |
-          trivy fs \
-            --scanners vuln \
-            --severity HIGH,CRITICAL \
-            --exit-code 1 \
-            frontend/
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: fs
+          scan-ref: frontend/
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
 
-  # Scan generated production files
+# Scan generated production files for secrets
       - name: Scan Build Artifact with Trivy
-        run: |
-          trivy fs \
-            --scanners secret \
-            --severity HIGH,CRITICAL \
-            --exit-code 1 \
-            frontend/dist/
-
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: fs
+          scan-ref: frontend/dist/
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
   # Package artifact
       - name: Package Frontend
         working-directory: frontend
