@@ -24,7 +24,7 @@ RUN groupadd --system --gid 10001 appuser \
 WORKDIR /app
 
 # Copy the backend JAR into the image and assign ownership to UID 10001 and GID 10001.
-COPY --chown=10001:10001 user-management-api.jar app.jar
+COPY --chown=10001:10001 target/user-management-api.jar app.jar
 
 # Run the application as the non-root user and group.
 USER 10001:10001
