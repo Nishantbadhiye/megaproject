@@ -91,6 +91,7 @@ jobs:
   backend-image-job:
     name: Build, Scan and Publish Backend Image
     runs-on: self-hosted
+    needs: backend-job
    
 
     outputs:
@@ -189,7 +190,7 @@ jobs:
   frontend-job:
     name: Frontend Build and Test
     runs-on: ubuntu-26.04
-    needs: trivy-scan-job
+    
 
     defaults:
       run:
@@ -259,6 +260,7 @@ jobs:
     name: Build and Scan Frontend Container Image
     runs-on: ubuntu-26.04
     needs: frontend-job
+    
 
     outputs:
       image-tag: ${{ steps.image-tag.outputs.image_tag }}
