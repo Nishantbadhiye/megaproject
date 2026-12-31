@@ -108,17 +108,18 @@ jobs:
           name: backend-jar
           path: backend
 
+      # Verify that the downloaded JAR is available.
       - name: Verify downloaded JAR
         run: ls -lh backend/user-management-api.jar
 
-      # Read application version
+      # Set up Java to run the Maven Help Plugin.
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Read application version
+      - name: Read application version from pom.xml
         id: app-version
         working-directory: backend
         run: |
@@ -138,69 +139,202 @@ jobs:
 
           echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
 
-          echo "Generated image tag: $IMAGE_TAG"
+          IMAGE_TAG="${APP_VERSION}-${GITHUB_SHA::7}"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+    # Build the image using the exact JAR validated by the backend job.
 
-
-      - name: Validate Docker Hub username
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        run: |
-          if [ -z "$DOCKERHUB_USERNAME" ]; then
-          echo "ERROR: Docker Hub username is empty"
-          exit 1
-          fi
-
-          echo "Docker Hub username is configured"
-
-      
-      # Build local Docker image
-      - name: Build backend Docker image
+      - name: Build backend container image
         uses: docker/build-push-action@v7
         with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/megabackend:${{ steps.image-tag.outputs.image_tag }}
+          context: megaproject/backend
+          file: megaproject/backend/Dockerfile
+          tags: megabackend:${{ steps.image-tag.outputs.image_tag }}
           load: true
-          push: false
 
-      # Verify exact image
-      - name: Verify Docker image
-        env:
-          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-        run: |
-          docker image inspect \
-            "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
 
-          docker images
+       # Display the locally built image for verification.
+      - name: Verify backend container image
+        run: docker images cwvj-mega-backend
+        
 
-      # Scan before publishing
-      - name: Trivy Docker Image Scan
+      # Scan the container image for HIGH and CRITICAL vulnerabilities.
+      - name: Scan backend container image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
-        if: false
         with:
           scan-type: image
-          image-ref: ${{ secrets.DOCKERHUB_USERNAME }}/megabackend:${{ steps.image-tag.outputs.image_tag }}  
+          image-ref: megabackend:${{ steps.image-tag.outputs.image_tag }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      
+
+       # Save the exact image that passed the security scan as a Docker archive.
+      - name: Save backend container image
+        env:
+          IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
+        run: |
+          docker save \
+            -o cwvj-megabackend.tar \
+            "cwvj-megabackend:${IMAGE_TAG}"
+
+
+# Upload the exact scanned image so a later job can use the same image.
+      - name: Upload backend container image
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-container-image
+          path: megabackend.tar
+          if-no-files-found: error
+#####################
+#  FRONTEND : BUILD AND TEST 
+#######################
+frontend-job:
+    name: Frontend Build and Test
+    runs-on: ubuntu-26.04
+    needs: trivy-scan-job
+
+    defaults:
+      run:
+        working-directory: megaproject/frontend
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mega-project/frontend/package-lock.json
+
+      - name: Verify Node.js and npm versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend application
+        run: npm run build
+
+      - name: Run frontend tests and generate coverage
+        run: npm run test:coverage
+
+      - name: Inspect frontend build and test outputs
+        run: |
+          echo "=== Frontend Build Outputs ==="
+          ls -lah dist/
+
+          echo "=== Frontend Coverage Reports ==="
+          ls -lah coverage/
+          ls -lah coverage/lcov.info
+
+      - name: Analyze frontend code with SonarQube
+        uses: SonarSource/sonarqube-scan-action@v8.3.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          projectBaseDir: mega-project/frontend
+          args: >
+            -Dsonar.projectKey=mega-frontend
+            -Dsonar.sources=src
+            -Dsonar.tests=src
+            -Dsonar.test.inclusions=**/*.test.jsx
+            -Dsonar.exclusions=**/*.test.jsx,src/test-setup.js
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.qualitygate.wait=true
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: megaproject/frontend/dist
+          if-no-files-found: error
+
+###################################
+# FRONTEND DOCKER IMAGE BUILD AND SCAN
+#################################
+  frontend-image-build-scan-job:
+    name: Build and Scan Frontend Container Image
+    runs-on: ubuntu-26.04
+    needs: frontend-job
+
+    outputs:
+      image-tag: ${{ steps.image-tag.outputs.image_tag }}
+
+    steps:
+      # Checkout the repository so the Dockerfile and package.json are available.
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      # Download the exact frontend build produced and validated by the frontend job.
+      - name: Download frontend build
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: megaproject/frontend/dist
+
+      # Verify that the frontend build artifact is available.
+      - name: Verify frontend build
+        working-directory: megaproject/frontend
+        run: ls -lah dist
+
+      # Read the application version from package.json.
+      - name: Read application version
+        id: app-version
+        working-directory: megaproject/frontend
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Generate a readable image tag using the application version and short commit SHA.
+      - name: Generate image tag
+        id: image-tag
+        env:
+          APP_VERSION: ${{ steps.app-version.outputs.version }}
+        run: |
+          IMAGE_TAG="${APP_VERSION}-${GITHUB_SHA::7}"
+          echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+      # Build the frontend container image using the validated frontend build artifact.
+      - name: Build frontend container image
+        uses: docker/build-push-action@v7
+        with:
+          context: megaproject/frontend
+          file: megaproject/frontend/Dockerfile
+          tags: megafrontend:${{ steps.image-tag.outputs.image_tag }}
+          load: true
+
+      # Display the locally built container image for verification.
+      - name: Verify frontend container image
+        run: docker images megafrontend
+
+      # Scan the container image for HIGH and CRITICAL vulnerabilities.
+      - name: Scan frontend container image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: megafrontend:${{ steps.image-tag.outputs.image_tag }}
           severity: HIGH,CRITICAL
           exit-code: '1'
 
-      # Authenticate only after successful scan
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      # Push the same image that was scanned
-      - name: Push image to Docker Hub
+      # Save the exact image that passed the security scan as a Docker archive.
+      - name: Save frontend container image
         env:
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
-          docker push "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
+          docker save \
+            -o megafrontend.tar \
+            "megafrontend:${IMAGE_TAG}"
 
-          echo "Successfully pushed:"
-          echo "$DOCKERHUB_USERNAME/megabackend:$IMAGE_TAG"
+      # Upload the exact scanned image so a later job can use the same image.
+      - name: Upload frontend container image
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-container-image
+          path: megafrontend.tar
+          if-no-files-found: error
+
+
