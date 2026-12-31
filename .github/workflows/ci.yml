@@ -188,17 +188,40 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 6. Backend Docker image Build and push  
-      - name: Docker Build and Push
+           # 2. Build Docker image locally
+      - name: Build Docker Image
         uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          push: true
-          tags: |
-            ${{ vars.DOCKERHUB_USERNAME }}/devboard-backend:latest
-            ${{ vars.DOCKERHUB_USERNAME }}/devboard-backend:${{ github.sha }}
-    
+          push: false
+          load: true
+          tags: ${{ vars.NEXUS_REGISTRY }}/backend:${{ github.sha }}
+
+      # 3. Scan Docker image using Trivy
+      - name: Scan Docker Image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ vars.NEXUS_REGISTRY }}/backend:${{ github.sha }}
+          scan-type: image
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+      # 4. Login to Nexus Docker Registry
+      - name: Login to Nexus
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.NEXUS_REGISTRY }}
+          username: ${{ secrets.NEXUS_USER }}
+          password: ${{ secrets.NEXUS_PASS }}
+
+      # 5. Push image to Nexus
+      - name: Push Docker Image to Nexus
+        run: |
+          docker push "$NEXUS_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
 
            
          
