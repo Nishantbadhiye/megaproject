@@ -89,7 +89,11 @@ jobs:
             -Dsonar.token="$SONAR_TOKEN" \
             -Dsonar.qualitygate.wait=true
 
-  
+      - name: Check Backend JAR
+        working-directory: backend
+        run: |
+          ls -lh target/
+    
 
       # 5. Login to Docker Hub
       - name: Docker Setup Login
