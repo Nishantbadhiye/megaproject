@@ -105,7 +105,7 @@ jobs:
           tags: ${{ vars.NEXUS_REGISTRY }}/frontend:${{ github.sha }}
 
       - name: Scan Docker Image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: ${{ vars.NEXUS_REGISTRY }}/frontend:${{ github.sha }}
           scan-type: image
