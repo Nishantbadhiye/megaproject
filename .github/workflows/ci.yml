@@ -154,7 +154,7 @@ jobs:
 
        # Display the locally built image for verification.
       - name: Verify backend container image
-        run: docker images cwvj-mega-backend
+        run: docker images megabackend
         
 
       # Scan the container image for HIGH and CRITICAL vulnerabilities.
@@ -173,8 +173,8 @@ jobs:
           IMAGE_TAG: ${{ steps.image-tag.outputs.image_tag }}
         run: |
           docker save \
-            -o cwvj-megabackend.tar \
-            "cwvj-megabackend:${IMAGE_TAG}"
+            -o megabackend.tar \
+            "megabackend:${IMAGE_TAG}"
 
 
   # Upload the exact scanned image so a later job can use the same image.
@@ -205,7 +205,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: megaproject/frontend/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Verify Node.js and npm versions
         run: |
@@ -250,7 +250,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: frontend-dist
-          path: megaproject/frontend/dist
+          path: frontend/dist
           if-no-files-found: error
 
   ###################################
@@ -275,17 +275,17 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: frontend-dist
-          path: megaproject/frontend/dist
+          path: frontend/dist
 
       # Verify that the frontend build artifact is available.
       - name: Verify frontend build
-        working-directory: megaproject/frontend
+        working-directory: frontend
         run: ls -lah dist
 
       # Read the application version from package.json.
       - name: Read application version
         id: app-version
-        working-directory: megaproject/frontend
+        working-directory: frontend
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -304,7 +304,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: megaproject/frontend
-          file: megaproject/frontend/Dockerfile
+          file: frontend/Dockerfile
           tags: megafrontend:${{ steps.image-tag.outputs.image_tag }}
           load: true
 
