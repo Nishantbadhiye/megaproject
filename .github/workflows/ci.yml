@@ -13,6 +13,7 @@ permissions:
 jobs:
   frontend:
     runs-on: self-hosted
+    
 # Code Clone
     
     steps:
@@ -36,15 +37,55 @@ jobs:
         working-directory: frontend 
 
       - name: Build Frontend
-        run: npm run build
         working-directory: frontend
+        run: npm run build
 
 
+ # Scan npm dependencies
+      - name: Scan Dependencies with Trivy
+        run: |
+          trivy fs \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            frontend/
+
+  # Scan generated production files
+      - name: Scan Build Artifact with Trivy
+        run: |
+          trivy fs \
+            --scanners secret \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            frontend/dist/
+
+  # Package artifact
+      - name: Package Frontend
+        working-directory: frontend
+        run: |
+          zip -r frontend-${{ github.sha }}.zip dist/
+
+   # Publish only after successful scans
+      - name: Upload to Nexus
+        working-directory: frontend
+        env:
+          NEXUS_URL: ${{ vars.NEXUS_URL }}
+          NEXUS_RAW_REPO: ${{ vars.NEXUS_RAW_REPO }}
+          NEXUS_USER: ${{ secrets.NEXUS_USER }}
+          NEXUS_PASS: ${{ secrets.NEXUS_PASS }}
+        run: |
+          curl --fail --show-error \
+            -u "$NEXUS_USER:$NEXUS_PASS" \
+            --upload-file frontend-${{ github.sha }}.zip \
+            "$NEXUS_URL/repository/$NEXUS_RAW_REPO/frontend/frontend-${{ github.sha }}.zip"
+
+# Verify Build Output 
+      
       - name: Verify Build Output
         working-directory: frontend
         run: ls -lah dist/
 
-      # Docker login 
+# Docker login 
 
       - name: Docker Setup Login
         uses: docker/login-action@v4
@@ -54,13 +95,41 @@ jobs:
 
       # Docker build Frontend image
       
-      - name: Docker Build and Push
+      - name: Build Docker Image
         uses: docker/build-push-action@v7
         with:
-           context: ./frontend
-           push: true
-           tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-frontend:latest
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          load: true
+          tags: ${{ vars.NEXUS_REGISTRY }}/frontend:${{ github.sha }}
 
+      - name: Scan Docker Image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ vars.NEXUS_REGISTRY }}/frontend:${{ github.sha }}
+          scan-type: image
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+
+   #  Login to Nexus Docker Registry
+      - name: Login to Nexus
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.NEXUS_REGISTRY }}
+          username: ${{ secrets.NEXUS_USER }}
+          password: ${{ secrets.NEXUS_PASS }}
+
+      # 5. Push image to Nexus
+      - name: Push Docker Image to Nexus
+        run: |
+          docker push "$NEXUS_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
+
+  
 
 ###################################
 #            BACKEND              #
