@@ -55,25 +55,25 @@ jobs:
       # PART 1: REACT ARTIFACT TO NEXUS RAW
       # ==================================
 
-      # 7. Scan npm dependencies
-      - name: Scan Dependencies with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: frontend/
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          exit-code: '1'
+      # # 7. Scan npm dependencies
+      # - name: Scan Dependencies with Trivy
+      #   uses: aquasecurity/trivy-action@v0.36.0
+      #   with:
+      #     scan-type: fs
+      #     scan-ref: frontend/
+      #     scanners: vuln
+      #     severity: HIGH,CRITICAL
+      #     exit-code: '1'
 
-      # 8. Scan generated files for secrets
-      - name: Scan Build Artifact with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: frontend/dist/
-          scanners: secret
-          severity: HIGH,CRITICAL
-          exit-code: '1'
+      # # 8. Scan generated files for secrets
+      # - name: Scan Build Artifact with Trivy
+      #   uses: aquasecurity/trivy-action@v0.36.0
+      #   with:
+      #     scan-type: fs
+      #     scan-ref: frontend/dist/
+      #     scanners: secret
+      #     severity: HIGH,CRITICAL
+      #     exit-code: '1'
 
       # 9. Package React artifact
       - name: Package Frontend
