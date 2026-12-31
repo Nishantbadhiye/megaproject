@@ -146,8 +146,8 @@ jobs:
       - name: Build backend container image
         uses: docker/build-push-action@v7
         with:
-          context: megaproject/backend
-          file: megaproject/backend/Dockerfile
+          context: ./backend
+          file: backend/Dockerfile
           tags: megabackend:${{ steps.image-tag.outputs.image_tag }}
           load: true
 
@@ -184,9 +184,9 @@ jobs:
           name: backend-container-image
           path: megabackend.tar
           if-no-files-found: error
-  #####################
-  #  FRONTEND : BUILD AND TEST 
-  #######################
+  ########################################
+  #  FRONTEND : BUILD AND TEST          #
+  ###########################################
   frontend-job:
     name: Frontend Build and Test
     runs-on: self-hosted
@@ -303,8 +303,8 @@ jobs:
       - name: Build frontend container image
         uses: docker/build-push-action@v7
         with:
-          context: megaproject/frontend
-          file: frontend/Dockerfile
+          context: ./frontend
+          file: ./frontend/Dockerfile
           tags: megafrontend:${{ steps.image-tag.outputs.image_tag }}
           load: true
 
