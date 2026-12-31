@@ -33,6 +33,11 @@ jobs:
         run: npm run test
         working-directory: frontend 
 
+      - name: Verify Build Output
+        working-directory: frontend
+        run: ls -lah dist/
+
+
       - name: Docker Setup Login
         uses: docker/login-action@v4
         with:
