@@ -189,7 +189,7 @@ jobs:
   #######################
   frontend-job:
     name: Frontend Build and Test
-    runs-on: ubuntu-26.04
+    runs-on: self-hosted
     
 
     defaults:
@@ -258,7 +258,7 @@ jobs:
   #################################
   frontend-image-build-scan-job:
     name: Build and Scan Frontend Container Image
-    runs-on: ubuntu-26.04
+    runs-on: self-hosted
     needs: frontend-job
     
 
