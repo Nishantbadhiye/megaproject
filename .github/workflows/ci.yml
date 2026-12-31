@@ -50,6 +50,66 @@ jobs:
            tags: ${{ vars.DOCKERHUB_USERNAME }}/devboard-frontend:latest
 
 
+#
+# BACKEND 
+#
+
+
+  backend:
+    name: Java Backend CI/CD
+    runs-on: self-hosted
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      # 2. Setup Java and Maven dependency cache
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      # 3. Build and test backend
+      - name: Build and Test Backend
+        working-directory: backend
+        run: mvn --batch-mode clean verify
+
+      # 4. SonarQube analysis
+      - name: SonarQube Analysis
+        working-directory: backend
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        run: |
+          mvn --batch-mode sonar:sonar \
+            -Dsonar.projectKey=Mega-Backend \
+            -Dsonar.host.url="$SONAR_HOST_URL" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.qualitygate.wait=true
+
+      # 5. Login to Docker Hub
+      - name: Docker Setup Login
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 6. Build and push backend Docker image
+      - name: Docker Build and Push
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/devboard-backend:latest
+            ${{ vars.DOCKERHUB_USERNAME }}/devboard-backend:${{ github.sha }}
+```  
+    
 
            
          
