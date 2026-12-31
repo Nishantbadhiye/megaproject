@@ -13,6 +13,8 @@ permissions:
 jobs:
   frontend:
     runs-on: self-hosted
+# Code Clone
+    
     steps:
       - name: checkout Code 
         uses: actions/checkout@v7
@@ -50,7 +52,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Docker build 
+      # Docker build Frontend image
       
       - name: Docker Build and Push
         uses: docker/build-push-action@v7
@@ -61,7 +63,7 @@ jobs:
 
 
 ###################################
-# BACKEND 
+#            BACKEND              #
 ###################################
 
 
@@ -117,7 +119,7 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 6. Build and push backend Docker image
+      # 6. Backend Docker image Build and push  
       - name: Docker Build and Push
         uses: docker/build-push-action@v7
         with:
