@@ -176,17 +176,17 @@ jobs:
             "cwvj-megabackend:${IMAGE_TAG}"
 
 
-# Upload the exact scanned image so a later job can use the same image.
+  # Upload the exact scanned image so a later job can use the same image.
       - name: Upload backend container image
         uses: actions/upload-artifact@v7
         with:
           name: backend-container-image
           path: megabackend.tar
           if-no-files-found: error
-#####################
-#  FRONTEND : BUILD AND TEST 
-#######################
-frontend-job:
+  #####################
+  #  FRONTEND : BUILD AND TEST 
+  #######################
+  frontend-job:
     name: Frontend Build and Test
     runs-on: ubuntu-26.04
     needs: trivy-scan-job
@@ -252,9 +252,9 @@ frontend-job:
           path: megaproject/frontend/dist
           if-no-files-found: error
 
-###################################
-# FRONTEND DOCKER IMAGE BUILD AND SCAN
-#################################
+  ###################################
+  # FRONTEND DOCKER IMAGE BUILD AND SCAN
+  #################################
   frontend-image-build-scan-job:
     name: Build and Scan Frontend Container Image
     runs-on: ubuntu-26.04
